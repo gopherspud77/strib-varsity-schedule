@@ -1,0 +1,22 @@
+name: Test Star Tribune Access
+
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Test schedule page
+        run: |
+          curl -L -A "Mozilla/5.0" \
+            -o response.html \
+            -w "HTTP Status: %{http_code}\nDownloaded: %{size_download} bytes\n" \
+            "https://varsity.startribune.com/livestreams"
+
+          if grep -q '"@type":"ItemList"' response.html; then
+            echo "SUCCESS: Schedule data found"
+          else
+            echo "Schedule data not found"
+            head -c 500 response.html
+          fi
