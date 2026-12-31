@@ -1,4 +1,5 @@
-name: Test Star Tribune Access
+
+name: Test Star Tribune Browser Access
 
 on:
   workflow_dispatch:
@@ -7,16 +8,40 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - name: Test schedule page
-        run: |
-          curl -L -A "Mozilla/5.0" \
-            -o response.html \
-            -w "HTTP Status: %{http_code}\nDownloaded: %{size_download} bytes\n" \
-            "https://varsity.startribune.com/livestreams"
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
-          if grep -q '"@type":"ItemList"' response.html; then
-            echo "SUCCESS: Schedule data found"
-          else
-            echo "Schedule data not found"
-            head -c 500 response.html
-          fi
+      - name: Install Playwright
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: Open Star Tribune in Chromium
+        run: |
+          cat > test.py <<'PY'
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              response = page.goto(
+                  "https://varsity.startribune.com/livestreams",
+                  wait_until="domcontentloaded",
+                  timeout=90000
+              )
+              page.wait_for_timeout(10000)
+              html = page.content()
+
+              print("HTTP STATUS:", response.status if response else "No response")
+              print("PAGE TITLE:", page.title())
+              print("HTML LENGTH:", len(html))
+              print("HAS ITEMLIST:", '"@type":"ItemList"' in html)
+              print("HAS VIDEOOBJECT:", '"@type":"VideoObject"' in html)
+              print("PAGE PREVIEW:", html[:1000])
+
+              browser.close()
+          PY
+
+          python test.py
